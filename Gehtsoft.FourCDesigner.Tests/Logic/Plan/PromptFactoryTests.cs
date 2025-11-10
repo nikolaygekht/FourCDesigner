@@ -104,7 +104,7 @@ public class PromptFactoryTests
         prompt.Should().Contain("Concepts");
         prompt.Should().Contain("Concrete Practice");
         prompt.Should().Contain("Conclusions");
-        prompt.Should().Contain("Six Trumps");
+        prompt.Should().NotContain("Six Trumps"); // Six Trumps conditionally excluded for non-activity requests
     }
 
     [Fact]

@@ -247,8 +247,7 @@ public class LessonPlanFormatterTests
         result.Should().Contain("Topic");
         result.Should().Contain("Audience");
         result.Should().Contain("Learning Outcomes");
-        result.Should().Contain("Concepts Phase Timing");
-        result.Should().Contain("15 minutes");
+        result.Should().NotContain("Concepts Phase Timing"); // Timing removed - not relevant for concept identification
         result.Should().Contain("Need to Know Concepts to Review");
         result.Should().Contain(plan.Concepts.NeedToKnow);
     }

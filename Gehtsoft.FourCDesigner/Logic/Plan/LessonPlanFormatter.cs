@@ -128,22 +128,19 @@ public class LessonPlanFormatter : ILessonPlanFormatter
             .Add("Topic", p => p.Topic)
             .Add("Audience", p => p.Audience)
             .Add("Learning Outcomes", p => p.LearningOutcomes)
-            .Add("Concepts Phase Timing", p => $"{p.Concepts.Timing} minutes")
             .Add("Need to Know Concepts to Review", p => p.Concepts.NeedToKnow);
 
         configs[RequestId.SuggestConceptsNeedToKnow] = new FormatConfiguration()
             .Add("Context", p => p.Context)
             .Add("Topic", p => p.Topic)
             .Add("Audience", p => p.Audience)
-            .Add("Learning Outcomes", p => p.LearningOutcomes)
-            .Add("Concepts Phase Timing", p => $"{p.Concepts.Timing} minutes");
+            .Add("Learning Outcomes", p => p.LearningOutcomes);
 
         configs[RequestId.ReviewConceptsGoodToKnow] = new FormatConfiguration()
             .Add("Context", p => p.Context)
             .Add("Topic", p => p.Topic)
             .Add("Audience", p => p.Audience)
             .Add("Learning Outcomes", p => p.LearningOutcomes)
-            .Add("Concepts Phase Timing", p => $"{p.Concepts.Timing} minutes")
             .Add("Need to Know Concepts", p => p.Concepts.NeedToKnow)
             .Add("Good to Know Concepts to Review", p => p.Concepts.GoodToKnow);
 
@@ -152,14 +149,13 @@ public class LessonPlanFormatter : ILessonPlanFormatter
             .Add("Topic", p => p.Topic)
             .Add("Audience", p => p.Audience)
             .Add("Learning Outcomes", p => p.LearningOutcomes)
-            .Add("Concepts Phase Timing", p => $"{p.Concepts.Timing} minutes")
             .Add("Need to Know Concepts", p => p.Concepts.NeedToKnow);
 
         configs[RequestId.ReviewConceptsTheses] = new FormatConfiguration()
             .Add("Context", p => p.Context)
             .Add("Topic", p => p.Topic)
             .Add("Audience", p => p.Audience)
-            .Add("Concepts Phase Timing", p => $"{p.Concepts.Timing} minutes")
+            .Add("Learning Outcomes", p => p.LearningOutcomes)
             .Add("Need to Know Concepts", p => p.Concepts.NeedToKnow)
             .Add("Good to Know Concepts", p => p.Concepts.GoodToKnow)
             .Add("Theses to Review", p => p.Concepts.Theses);
@@ -168,7 +164,7 @@ public class LessonPlanFormatter : ILessonPlanFormatter
             .Add("Context", p => p.Context)
             .Add("Topic", p => p.Topic)
             .Add("Audience", p => p.Audience)
-            .Add("Concepts Phase Timing", p => $"{p.Concepts.Timing} minutes")
+            .Add("Learning Outcomes", p => p.LearningOutcomes)
             .Add("Need to Know Concepts", p => p.Concepts.NeedToKnow)
             .Add("Good to Know Concepts", p => p.Concepts.GoodToKnow);
 
@@ -177,6 +173,8 @@ public class LessonPlanFormatter : ILessonPlanFormatter
             .Add("Topic", p => p.Topic)
             .Add("Audience", p => p.Audience)
             .Add("Concepts Phase Timing", p => $"{p.Concepts.Timing} minutes")
+            .Add("Need to Know Concepts", p => p.Concepts.NeedToKnow)
+            .Add("Good to Know Concepts", p => p.Concepts.GoodToKnow)
             .Add("Theses", p => p.Concepts.Theses)
             .Add("Structure to Review", p => p.Concepts.Structure);
 
@@ -185,6 +183,8 @@ public class LessonPlanFormatter : ILessonPlanFormatter
             .Add("Topic", p => p.Topic)
             .Add("Audience", p => p.Audience)
             .Add("Concepts Phase Timing", p => $"{p.Concepts.Timing} minutes")
+            .Add("Need to Know Concepts", p => p.Concepts.NeedToKnow)
+            .Add("Good to Know Concepts", p => p.Concepts.GoodToKnow)
             .Add("Theses", p => p.Concepts.Theses);
 
         configs[RequestId.ReviewConceptsActivities] = new FormatConfiguration()
@@ -209,14 +209,14 @@ public class LessonPlanFormatter : ILessonPlanFormatter
         configs[RequestId.ReviewConceptsMaterials] = new FormatConfiguration()
             .Add("Context", p => p.Context)
             .Add("Topic", p => p.Topic)
-            .Add("Concepts Phase Timing", p => $"{p.Concepts.Timing} minutes")
+            .Add("Audience", p => p.Audience)
             .Add("Activities", p => p.Concepts.Activities)
             .Add("Materials to Review", p => p.Concepts.MaterialsToPrepare);
 
         configs[RequestId.SuggestConceptsMaterials] = new FormatConfiguration()
             .Add("Context", p => p.Context)
             .Add("Topic", p => p.Topic)
-            .Add("Concepts Phase Timing", p => $"{p.Concepts.Timing} minutes")
+            .Add("Audience", p => p.Audience)
             .Add("Activities", p => p.Concepts.Activities);
 
         // Concrete Practice Phase
@@ -242,6 +242,7 @@ public class LessonPlanFormatter : ILessonPlanFormatter
             .Add("Topic", p => p.Topic)
             .Add("Audience", p => p.Audience)
             .Add("Learning Outcomes", p => p.LearningOutcomes)
+            .Add("Practice Phase Timing", p => $"{p.ConcretePractice.Timing} minutes")
             .Add("Need to Know Concepts", p => p.Concepts.NeedToKnow)
             .Add("Desired Output", p => p.ConcretePractice.DesiredOutput)
             .Add("Focus Area to Review", p => p.ConcretePractice.FocusArea);
@@ -251,6 +252,7 @@ public class LessonPlanFormatter : ILessonPlanFormatter
             .Add("Topic", p => p.Topic)
             .Add("Audience", p => p.Audience)
             .Add("Learning Outcomes", p => p.LearningOutcomes)
+            .Add("Practice Phase Timing", p => $"{p.ConcretePractice.Timing} minutes")
             .Add("Need to Know Concepts", p => p.Concepts.NeedToKnow)
             .Add("Desired Output", p => p.ConcretePractice.DesiredOutput);
 
@@ -258,6 +260,7 @@ public class LessonPlanFormatter : ILessonPlanFormatter
             .Add("Context", p => p.Context)
             .Add("Topic", p => p.Topic)
             .Add("Audience", p => p.Audience)
+            .Add("Learning Outcomes", p => p.LearningOutcomes)
             .Add("Practice Phase Timing", p => $"{p.ConcretePractice.Timing} minutes")
             .Add("Desired Output", p => p.ConcretePractice.DesiredOutput)
             .Add("Focus Area", p => p.ConcretePractice.FocusArea)
@@ -267,6 +270,7 @@ public class LessonPlanFormatter : ILessonPlanFormatter
             .Add("Context", p => p.Context)
             .Add("Topic", p => p.Topic)
             .Add("Audience", p => p.Audience)
+            .Add("Learning Outcomes", p => p.LearningOutcomes)
             .Add("Practice Phase Timing", p => $"{p.ConcretePractice.Timing} minutes")
             .Add("Desired Output", p => p.ConcretePractice.DesiredOutput)
             .Add("Focus Area", p => p.ConcretePractice.FocusArea);
@@ -275,6 +279,7 @@ public class LessonPlanFormatter : ILessonPlanFormatter
             .Add("Context", p => p.Context)
             .Add("Topic", p => p.Topic)
             .Add("Audience", p => p.Audience)
+            .Add("Learning Outcomes", p => p.LearningOutcomes)
             .Add("Practice Phase Timing", p => $"{p.ConcretePractice.Timing} minutes")
             .Add("Desired Output", p => p.ConcretePractice.DesiredOutput)
             .Add("Focus Area", p => p.ConcretePractice.FocusArea)
@@ -285,6 +290,7 @@ public class LessonPlanFormatter : ILessonPlanFormatter
             .Add("Context", p => p.Context)
             .Add("Topic", p => p.Topic)
             .Add("Audience", p => p.Audience)
+            .Add("Learning Outcomes", p => p.LearningOutcomes)
             .Add("Practice Phase Timing", p => $"{p.ConcretePractice.Timing} minutes")
             .Add("Desired Output", p => p.ConcretePractice.DesiredOutput)
             .Add("Focus Area", p => p.ConcretePractice.FocusArea)
