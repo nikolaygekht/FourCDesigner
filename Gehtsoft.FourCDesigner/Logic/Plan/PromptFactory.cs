@@ -67,7 +67,7 @@ public class PromptFactory : IPromptFactory
 
 3. **Critic**: Provide both critical and positive feedback on content created, focusing on alignment with TBR principles and effective learning outcomes.";
 
-    private static readonly string gContext = @"## Training from the Back of the Room (TBR) - 4C Approach
+    private static readonly string gContextBase = @"## Training from the Back of the Room (TBR) - 4C Approach
 
 The 4C approach structures every lesson into four phases:
 
@@ -83,6 +83,20 @@ Learners practice a skill or repeat a procedure being learned, and review the co
 ### 4. Conclusions
 Learners summarize what they have learned, evaluate it, make action plans to use it, and celebrate the learning.
 
+## Learning Outcomes
+
+Learning outcomes are specific statements of what students will be able to do when they successfully complete a learning experience. They must be student-centered, measurable, concise, meaningful, and achievable.";
+
+    private static readonly string gVarkAndTrumps = @"
+
+## Multi-Sensory Learning (VARK)
+
+Engage all four learning styles:
+- **Visual**: Learning by seeing (diagrams, charts, videos, demonstrations)
+- **Aural**: Learning by listening (discussions, explanations, audio)
+- **Reading**: Learning by reading and writing (text, notes, handouts)
+- **Kinesthetic**: Learning by doing (hands-on activities, movement, application)
+
 ## Six Trumps Principles
 
 When it comes to effective learning:
@@ -91,11 +105,7 @@ When it comes to effective learning:
 - Images trump words
 - Writing trumps reading
 - Shorter trumps longer
-- Different trumps same
-
-## Learning Outcomes
-
-Learning outcomes are specific statements of what students will be able to do when they successfully complete a learning experience. They must be student-centered, measurable, concise, meaningful, and achievable.";
+- Different trumps same";
 
     private static readonly PromptTemplate[] gPromptTemplates =
     [
@@ -130,50 +140,268 @@ Learning outcomes are specific statements of what students will be able to do wh
         new PromptTemplate(RequestId.SuggestConnMaterials, RequestType.Suggest, "Based on the planned connection activities, suggest what materials the instructor needs to prepare."),
 
         // Concepts Phase
-        new PromptTemplate(RequestId.ReviewConceptsNeedToKnow, RequestType.Review, "Review the 'need to know' concepts. Do they cover essential knowledge required for the learning outcomes? Are they focused and not overwhelming? Provide critical feedback."),
+        new PromptTemplate(RequestId.ReviewConceptsNeedToKnow, RequestType.Review,
+            "Review the 'need to know' concepts. Do they cover essential knowledge required for the learning outcomes? Are they focused and not overwhelming? Provide critical feedback." +
+            GetFieldScopeInstruction("Need to Know Concepts", "essential knowledge that learners MUST understand",
+                "Advice about how to teach these concepts (activities, methods, techniques)",
+                "Information about materials or resources needed",
+                "Details about lesson structure or timing",
+                "Suggestions about VARK learning styles or engagement strategies") +
+            GetFewShotExample(
+                "For a lesson on 'Introduction to Photosynthesis' for 5th graders:\n" +
+                "- Definition of photosynthesis (the process plants use to make food)\n" +
+                "- The three ingredients needed: sunlight, water, and carbon dioxide\n" +
+                "- The two products created: glucose (food for the plant) and oxygen\n" +
+                "- The role of chlorophyll (the green pigment that captures sunlight)\n" +
+                "- Why photosynthesis is essential for life on Earth",
+                "For the same lesson:\n" +
+                "- What photosynthesis is\n" +
+                "- Students should see diagrams (VISUAL learners)\n" +
+                "- Have them draw the process (KINESTHETIC)\n" +
+                "[This is BAD because it includes teaching methods and VARK advice instead of just listing the essential concepts]")),
 
-        new PromptTemplate(RequestId.SuggestConceptsNeedToKnow, RequestType.Suggest, "Based on the topic, audience, and learning outcomes, suggest essential concepts that learners must understand. Focus on what's truly necessary, not nice-to-have."),
+        new PromptTemplate(RequestId.SuggestConceptsNeedToKnow, RequestType.Suggest,
+            "Based on the topic, audience, and learning outcomes, suggest essential concepts that learners must understand. Focus on what's truly necessary, not nice-to-have." +
+            GetFieldScopeInstruction("Need to Know Concepts", "identifying essential knowledge elements only",
+                "Teaching methods, activities, or engagement strategies",
+                "Materials, resources, or preparation requirements",
+                "Lesson structure, timing, or sequencing details",
+                "References to VARK learning styles or Six Trumps principles") +
+            GetFewShotExample(
+                "For 'Basic First Aid for Adults':\n" +
+                "- How to assess an emergency situation safely (check for danger)\n" +
+                "- The ABCs: Airway, Breathing, Circulation\n" +
+                "- How to call for emergency help (when and what information to provide)\n" +
+                "- Steps to control bleeding (direct pressure, elevation)\n" +
+                "- How to recognize and respond to shock\n" +
+                "- Basic CPR hand position and compression depth",
+                "For the same topic:\n" +
+                "- First aid basics\n" +
+                "- Use videos to demonstrate techniques (good for visual learners)\n" +
+                "- Practice on mannequins (hands-on, kinesthetic learning)\n" +
+                "- Movement trumps sitting - keep them active!\n" +
+                "[This is BAD because it mixes concept identification with teaching strategy advice]")),
 
-        new PromptTemplate(RequestId.ReviewConceptsGoodToKnow, RequestType.Review, "Review the 'good to know' concepts. Are they appropriate supplements that don't overwhelm learners? Do they add value without distracting from essential concepts? Provide critical feedback."),
+        new PromptTemplate(RequestId.ReviewConceptsGoodToKnow, RequestType.Review,
+            "Review the 'good to know' concepts. Are they appropriate supplements that don't overwhelm learners? Do they add value without distracting from essential concepts? Provide critical feedback." +
+            GetFieldScopeInstruction("Good to Know Concepts", "supplementary knowledge that enriches learning but is not essential",
+                "Teaching methods or activity suggestions",
+                "Materials or preparation requirements",
+                "Delivery structure or sequencing advice")),
 
-        new PromptTemplate(RequestId.SuggestConceptsGoodToKnow, RequestType.Suggest, "Based on the essential concepts, suggest additional 'good to know' information that would be helpful but not essential for learners."),
+        new PromptTemplate(RequestId.SuggestConceptsGoodToKnow, RequestType.Suggest,
+            "Based on the essential concepts, suggest additional 'good to know' information that would be helpful but not essential for learners." +
+            GetFieldScopeInstruction("Good to Know Concepts", "identifying supplementary knowledge only",
+                "Teaching methods, activities, or engagement techniques",
+                "References to VARK or Six Trumps principles")),
 
-        new PromptTemplate(RequestId.ReviewConceptsTheses, RequestType.Review, "Review the key theses to be delivered. Do they effectively convey the concepts in a clear, memorable way? Provide critical feedback."),
+        new PromptTemplate(RequestId.ReviewConceptsTheses, RequestType.Review,
+            "Review the key theses to be delivered. Do they effectively convey the concepts in a clear, memorable way? Provide critical feedback." +
+            GetFieldScopeInstruction("Key Theses", "main points or takeaway messages that summarize the concepts",
+                "Detailed explanations of the concepts themselves",
+                "Teaching methods or activity suggestions",
+                "Materials or resources needed")),
 
-        new PromptTemplate(RequestId.SuggestConceptsTheses, RequestType.Suggest, "Based on the concepts to be taught, suggest key theses or main points that should be delivered to learners."),
+        new PromptTemplate(RequestId.SuggestConceptsTheses, RequestType.Suggest,
+            "Based on the concepts to be taught, suggest key theses or main points that should be delivered to learners." +
+            GetFieldScopeInstruction("Key Theses", "crafting memorable main points or summary statements",
+                "Detailed concept explanations (focus on the thesis statement itself)",
+                "Teaching methods or activities",
+                "Lesson structure or timing considerations")),
 
-        new PromptTemplate(RequestId.ReviewConceptsStructure, RequestType.Review, "Review the delivery structure for the concepts phase. Is it logical? Does it fit within the allocated time? Does it build understanding progressively? Provide critical feedback."),
+        new PromptTemplate(RequestId.ReviewConceptsStructure, RequestType.Review,
+            "Review the delivery structure for the concepts phase. Is it logical? Does it fit within the allocated time? Does it build understanding progressively? Provide critical feedback." +
+            GetFieldScopeInstruction("Delivery Structure", "the logical organization and sequencing of content",
+                "Specific activities or engagement techniques (that belongs in the Activities field)",
+                "Detailed concept content (focus on structure, not content)",
+                "Materials requirements")),
 
-        new PromptTemplate(RequestId.SuggestConceptsStructure, RequestType.Suggest, "Suggest a logical structure for delivering the concepts within the allocated time. How should the information be organized and sequenced?"),
+        new PromptTemplate(RequestId.SuggestConceptsStructure, RequestType.Suggest,
+            "Suggest a logical structure for delivering the concepts within the allocated time. How should the information be organized and sequenced?" +
+            GetFieldScopeInstruction("Delivery Structure", "organizing and sequencing the content flow",
+                "Specific activities or exercises (that's a separate field)",
+                "Detailed explanations of concepts (focus on structure/order)",
+                "VARK learning styles or Six Trumps principles (that's for Activities field)")),
 
-        new PromptTemplate(RequestId.ReviewConceptsActivities, RequestType.Review, "Review the concept activities for multi-sensory engagement. Do they engage VARK learning styles (Visual, Aural, Reading, Kinesthetic)? Do they apply the six trumps principles? Provide critical feedback."),
+        new PromptTemplate(RequestId.ReviewConceptsActivities, RequestType.Review,
+            "Review the concept activities for multi-sensory engagement. Do they engage VARK learning styles (Visual, Aural, Reading, Kinesthetic)? Do they apply the six trumps principles? Provide critical feedback.\n\n" +
+            "**IMPORTANT**: Concepts phase activities focus on DELIVERING INFORMATION and ENGAGEMENT, not hands-on practice. These include:\n" +
+            "- Visual aids (diagrams, videos, demonstrations, slides)\n" +
+            "- Interactive discussions and open questions\n" +
+            "- Note-taking and writing activities\n" +
+            "- Movement-based learning (stand up, gallery walks, physical demonstrations)\n" +
+            "- Think-pair-share or small group discussions\n" +
+            "- Reading and reflection activities\n\n" +
+            "Do NOT suggest hands-on practice exercises, simulations, or real-world application tasks - those belong in Concrete Practice phase." +
+            GetFieldScopeInstruction("Concepts Activities", "engagement techniques for delivering and understanding information",
+                "Hands-on practice exercises or application tasks (those are for Concrete Practice)",
+                "The concepts themselves or the theses (focus on delivery activities)",
+                "Materials lists (separate field)",
+                "Lesson outcomes or practice outputs")),
 
-        new PromptTemplate(RequestId.SuggestConceptsActivities, RequestType.Suggest, "Suggest multi-sensory activities that engage VARK learning styles and apply the six trumps principles (movement > sitting, talking > listening, images > words, writing > reading, shorter > longer, different > same)."),
+        new PromptTemplate(RequestId.SuggestConceptsActivities, RequestType.Suggest,
+            "Based on the theses and lesson structure, suggest multi-sensory activities that engage VARK learning styles and apply the six trumps principles (movement > sitting, talking > listening, images > words, writing > reading, shorter > longer, different > same).\n\n" +
+            "**IMPORTANT**: Concepts phase activities focus on DELIVERING INFORMATION and ENGAGEMENT, not application or practice. Suggest activities like:\n" +
+            "- **Visual**: Show diagrams, videos, demonstrations, slides, infographics\n" +
+            "- **Aural**: Facilitate discussions, ask open questions, explain concepts, storytelling\n" +
+            "- **Reading/Writing**: Note-taking, concept mapping, write reflections, read short passages\n" +
+            "- **Kinesthetic**: Stand and discuss, gallery walks, physical demonstrations, gesture-based learning, role-play scenarios to illustrate concepts\n\n" +
+            "Do NOT suggest hands-on practice exercises, real-world tasks, simulations, or skill-building activities - those belong in Concrete Practice phase." +
+            GetFieldScopeInstruction("Concepts Activities", "designing engagement activities for information delivery aligned with theses and structure",
+                "Hands-on practice, skill exercises, or application tasks",
+                "Practice outputs or learning outcomes (this is about understanding, not applying)",
+                "Materials lists",
+                "The concepts or theses themselves (focus on HOW to deliver them)") +
+            GetFewShotExample(
+                "For 'Introduction to Photosynthesis' concepts (based on theses about ingredients, process, and importance):\n" +
+                "1. **Visual**: Show animated video of photosynthesis process (2 min)\n" +
+                "2. **Kinesthetic + Aural**: Students stand and act out the process - assign roles (sun, water, CO2, chlorophyll, oxygen) and physically demonstrate how they interact (5 min)\n" +
+                "3. **Writing**: Students create a simple diagram with labels while instructor explains (3 min)\n" +
+                "4. **Aural + Discussion**: Ask 'Why would plants die without sunlight?' - think-pair-share (3 min)\n" +
+                "5. **Reading**: Quick reading of one-page handout on photosynthesis importance (2 min)",
+                "For the same topic:\n" +
+                "1. Have students design an experiment to test photosynthesis\n" +
+                "2. Students grow their own plants and track photosynthesis\n" +
+                "3. Create a detailed lab report on plant growth\n" +
+                "4. Build a model ecosystem\n" +
+                "[This is BAD because these are hands-on PRACTICE activities, not concept DELIVERY activities. These belong in Concrete Practice phase, not Concepts phase]")),
 
-        new PromptTemplate(RequestId.ReviewConceptsMaterials, RequestType.Review, "Review the materials list for the concepts phase. Do the materials adequately support the planned activities? Are there any gaps? Provide critical feedback."),
+        new PromptTemplate(RequestId.ReviewConceptsMaterials, RequestType.Review,
+            "Review the materials list for the concepts phase. Do the materials adequately support the planned activities? Are there any gaps? Provide critical feedback." +
+            GetFieldScopeInstruction("Materials to Prepare", "physical items, resources, and handouts needed",
+                "Activity descriptions or teaching methods",
+                "Concept content or explanations",
+                "Detailed preparation instructions (just list what's needed)")),
 
-        new PromptTemplate(RequestId.SuggestConceptsMaterials, RequestType.Suggest, "Based on the planned concept activities, suggest what materials the instructor needs to prepare."),
+        new PromptTemplate(RequestId.SuggestConceptsMaterials, RequestType.Suggest,
+            "Based on the planned concept activities, suggest what materials the instructor needs to prepare." +
+            GetFieldScopeInstruction("Materials to Prepare", "creating a checklist of required items",
+                "How to use the materials (just list them)",
+                "Activity details or teaching strategies",
+                "Concept explanations or content")),
 
         // Concrete Practice Phase
-        new PromptTemplate(RequestId.ReviewPracticeOutput, RequestType.Review, "Review the desired output for the practice phase. Does it align with the learning outcomes? Is it achievable within the timeframe? Provide critical feedback."),
+        new PromptTemplate(RequestId.ReviewPracticeOutput, RequestType.Review,
+            "Review the desired output for the practice phase. Does it align with the learning outcomes? Is it achievable within the timeframe? Provide critical feedback." +
+            GetFieldScopeInstruction("Desired Output", "what learners should be able to produce or demonstrate",
+                "How to achieve this output (that's for Activities field)",
+                "Detailed execution steps or procedures",
+                "Materials needed for the practice",
+                "Teaching methods or engagement strategies") +
+            GetFewShotExample(
+                "For 'Writing Effective Email Communication':\n" +
+                "Learners will produce:\n" +
+                "- A professional email responding to a customer complaint\n" +
+                "- An email with appropriate subject line, greeting, clear message structure, and professional closing\n" +
+                "- Demonstration of tone that is empathetic yet professional\n" +
+                "- Correct use of email formatting and business communication conventions",
+                "For the same topic:\n" +
+                "- Professional emails\n" +
+                "- Have them work in pairs to review each other's emails (good for collaboration!)\n" +
+                "- Use real customer scenarios as templates\n" +
+                "- Talking trumps listening - encourage peer feedback\n" +
+                "[This is BAD because it includes activity design instead of just describing the desired output]")),
 
-        new PromptTemplate(RequestId.SuggestPracticeOutput, RequestType.Suggest, "Based on the learning outcomes and concepts taught, suggest what learners should produce during the concrete practice phase."),
+        new PromptTemplate(RequestId.SuggestPracticeOutput, RequestType.Suggest,
+            "Based on the learning outcomes and concepts taught, suggest what learners should produce during the concrete practice phase." +
+            GetFieldScopeInstruction("Desired Output", "defining what learners will create or demonstrate",
+                "Practice activities or exercises (that's a separate field)",
+                "Step-by-step procedures or methods",
+                "Materials or resources required",
+                "References to VARK learning styles") +
+            GetFewShotExample(
+                "For 'Introduction to Python Programming':\n" +
+                "Learners will produce:\n" +
+                "- A working Python program that accepts user input\n" +
+                "- Code that uses variables, conditional statements (if/else), and a loop\n" +
+                "- A simple number guessing game that provides feedback to the user\n" +
+                "- Properly commented code explaining each section\n" +
+                "- Demonstrated ability to test and debug their program",
+                "For the same topic:\n" +
+                "- A Python program\n" +
+                "- Start with live coding demonstration (visual learners)\n" +
+                "- Then have them code along (kinesthetic learning)\n" +
+                "- Pair programming works great here\n" +
+                "[This is BAD because it describes HOW to practice instead of WHAT the output should be]")),
 
-        new PromptTemplate(RequestId.ReviewPracticeFocus, RequestType.Review, "Review the focus areas for practice. Do they target where learners are likely to struggle most? Are they appropriate for the skill level? Provide critical feedback."),
+        new PromptTemplate(RequestId.ReviewPracticeFocus, RequestType.Review,
+            "Review the focus areas for practice. Do they target where learners are likely to struggle most? Are they appropriate for the skill level? Provide critical feedback." +
+            GetFieldScopeInstruction("Focus Areas", "identifying specific challenge points and areas requiring extra attention",
+                "Solutions or remediation strategies",
+                "Practice activities or exercises",
+                "Materials or resources",
+                "Detailed teaching methods")),
 
-        new PromptTemplate(RequestId.SuggestPracticeFocus, RequestType.Suggest, "Based on the topic and desired output, suggest where learners are likely to struggle most and what areas should receive focused attention during practice."),
+        new PromptTemplate(RequestId.SuggestPracticeFocus, RequestType.Suggest,
+            "Based on the topic and desired output, suggest where learners are likely to struggle most and what areas should receive focused attention during practice." +
+            GetFieldScopeInstruction("Focus Areas", "pinpointing potential difficulty areas and key learning challenges",
+                "How to address these challenges (that's for Activities/Details)",
+                "Specific exercises or activities",
+                "Teaching strategies or methods")),
 
-        new PromptTemplate(RequestId.ReviewPracticeActivities, RequestType.Review, "Review the practice activities. Will they effectively lead learners to produce the desired output? Are they appropriately scaffolded? Provide critical feedback."),
+        new PromptTemplate(RequestId.ReviewPracticeActivities, RequestType.Review,
+            "Review the practice activities. Will they effectively lead learners to produce the desired output? Are they appropriately scaffolded? Are they realistic for the allocated time? Provide critical feedback." +
+            GetFieldScopeInstruction("Practice Activities", "specific exercises and tasks learners will perform",
+                "The desired output itself (focus on the activities to GET there)",
+                "Materials needed (separate field)",
+                "Step-by-step execution details (that's in Details field)",
+                "Activities that would require more time than allocated")),
 
-        new PromptTemplate(RequestId.SuggestPracticeActivities, RequestType.Suggest, "Suggest specific practice activities that will help learners produce the desired output while focusing on the identified challenge areas."),
+        new PromptTemplate(RequestId.SuggestPracticeActivities, RequestType.Suggest,
+            "Based on the allocated time, suggest specific practice activities that will help learners produce the desired output while focusing on the identified challenge areas.\n\n" +
+            "**IMPORTANT**: The activities must be realistic for the time allocated. Don't suggest complex multi-phase activities if time is limited." +
+            GetFieldScopeInstruction("Practice Activities", "designing time-appropriate practice exercises and tasks",
+                "Detailed step-by-step procedures (that belongs in Details field)",
+                "The output description itself",
+                "Materials lists",
+                "Activities that would exceed the available time")),
 
-        new PromptTemplate(RequestId.ReviewPracticeDetails, RequestType.Review, "Review the execution plan for practice activities. Is it clear and complete? Will instructors be able to follow it? Are the steps logical? Provide critical feedback."),
+        new PromptTemplate(RequestId.ReviewPracticeDetails, RequestType.Review,
+            "Review the execution plan for practice activities. Is it clear and complete? Will instructors be able to follow it? Are the steps logical? **CRITICALLY**: Does the plan fit within the allocated time for this phase? Provide critical feedback." +
+            GetFieldScopeInstruction("Execution Details", "step-by-step procedures for running the practice activities within time constraints",
+                "What the activities are (focus on HOW to run them)",
+                "Desired output descriptions",
+                "Materials lists",
+                "Steps that would exceed the allocated time")),
 
-        new PromptTemplate(RequestId.SuggestPracticeDetails, RequestType.Suggest, "Based on the practice activities, suggest a detailed step-by-step execution plan that instructors can follow."),
+        new PromptTemplate(RequestId.SuggestPracticeDetails, RequestType.Suggest,
+            "Based on the practice activities and the allocated time, suggest a detailed step-by-step execution plan that instructors can follow.\n\n" +
+            "**CRITICAL**: The execution plan MUST fit within the allocated time for the practice phase. Include approximate time for each step and ensure the total matches the time budget. Be realistic about timing." +
+            GetFieldScopeInstruction("Execution Details", "creating a time-appropriate procedural guide for facilitating the practice",
+                "Activity descriptions (focus on execution steps with timing)",
+                "Learning outcomes or output definitions",
+                "Materials requirements",
+                "Steps that would exceed the allocated time") +
+            GetFewShotExample(
+                "For 'Writing Professional Emails' practice (15 minutes allocated):\n" +
+                "1. Introduce the scenario: customer complaint about delayed shipment (1 min)\n" +
+                "2. Individual work: Each learner drafts their response email (8 min)\n" +
+                "3. Pair work: Exchange emails with partner, review using checklist provided (4 min)\n" +
+                "4. Group share: 2-3 volunteers share one strength from their partner's email (2 min)\n" +
+                "**Total: 15 minutes**",
+                "For the same practice (15 minutes allocated):\n" +
+                "1. Review email writing best practices (5 min)\n" +
+                "2. Analyze 3 example emails as a group (10 min)\n" +
+                "3. Individual drafting of email response (15 min)\n" +
+                "4. Peer review in pairs (10 min)\n" +
+                "5. Revise based on feedback (10 min)\n" +
+                "6. Present to class (10 min)\n" +
+                "**Total: 60 minutes**\n" +
+                "[This is BAD because the plan requires 60 minutes but only 15 minutes are allocated]")),
 
-        new PromptTemplate(RequestId.ReviewPracticeMaterials, RequestType.Review, "Review the materials list for the practice phase. Are the materials sufficient for the planned activities? Are there any missing items? Provide critical feedback."),
+        new PromptTemplate(RequestId.ReviewPracticeMaterials, RequestType.Review,
+            "Review the materials list for the practice phase. Are the materials sufficient for the planned activities? Are there any missing items? Provide critical feedback." +
+            GetFieldScopeInstruction("Materials to Prepare", "physical items, tools, and resources needed for practice",
+                "Activity descriptions or procedures",
+                "How to use the materials",
+                "Execution details")),
 
-        new PromptTemplate(RequestId.SuggestPracticeMaterials, RequestType.Suggest, "Based on the planned practice activities, suggest what materials the instructor needs to prepare."),
+        new PromptTemplate(RequestId.SuggestPracticeMaterials, RequestType.Suggest,
+            "Based on the planned practice activities, suggest what materials the instructor needs to prepare." +
+            GetFieldScopeInstruction("Materials to Prepare", "creating a checklist of required items and resources",
+                "Activity details or teaching strategies",
+                "Execution procedures",
+                "Detailed preparation instructions")),
 
         // Conclusion Phase
         new PromptTemplate(RequestId.ReviewConclGoal, RequestType.Review, "Review the conclusion phase goal. Does it support reflection, evaluation, and action planning? Is it appropriate for wrapping up the learning experience? Provide critical feedback."),
@@ -209,6 +437,65 @@ Learning outcomes are specific statements of what students will be able to do wh
     }
 
     /// <summary>
+    /// Gets the base context with optional VARK and Six Trumps principles.
+    /// </summary>
+    /// <param name="includePrinciples">Whether to include VARK and Six Trumps.</param>
+    /// <returns>The context string.</returns>
+    private static string GetBaseContext(bool includePrinciples)
+    {
+        return includePrinciples ? gContextBase + gVarkAndTrumps : gContextBase;
+    }
+
+    /// <summary>
+    /// Builds a scope constraint instruction for a specific field.
+    /// </summary>
+    /// <param name="fieldName">The name of the field being addressed.</param>
+    /// <param name="fieldPurpose">The specific purpose of this field.</param>
+    /// <param name="excludeItems">Items to explicitly exclude from the response.</param>
+    /// <returns>The scope constraint text.</returns>
+    private static string GetFieldScopeInstruction(string fieldName, string fieldPurpose, params string[] excludeItems)
+    {
+        string exclusions = excludeItems.Length > 0
+            ? "\n\n**Do NOT include:**\n" + string.Join("\n", Array.ConvertAll(excludeItems, item => $"- {item}"))
+            : "";
+
+        return $"\n\n**SCOPE CONSTRAINT**: You are ONLY addressing the '{fieldName}' field. " +
+               $"Your response must focus EXCLUSIVELY on {fieldPurpose}. " +
+               $"Stay laser-focused on answering the specific question about {fieldName} only.{exclusions}";
+    }
+
+    /// <summary>
+    /// Adds a few-shot example to demonstrate the expected response format.
+    /// </summary>
+    /// <param name="goodExample">An example of a good, focused response.</param>
+    /// <param name="badExample">An example of a bad, overgeneralized response with explanation.</param>
+    /// <returns>The formatted example text.</returns>
+    private static string GetFewShotExample(string goodExample, string badExample)
+    {
+        return $"\n\n**EXAMPLE OF GOOD RESPONSE**:\n{goodExample}\n\n**EXAMPLE OF BAD RESPONSE** (too general):\n{badExample}";
+    }
+
+    /// <summary>
+    /// Determines if the given request ID requires VARK and Six Trumps principles.
+    /// </summary>
+    /// <param name="requestId">The request identifier.</param>
+    /// <returns>True if principles should be included, false otherwise.</returns>
+    private static bool RequiresPrinciples(RequestId requestId)
+    {
+        // Only activity-related fields need VARK and Six Trumps
+        return requestId is
+            RequestId.ReviewConnActivities or
+            RequestId.SuggestConnActivities or
+            RequestId.ReviewConceptsActivities or
+            RequestId.SuggestConceptsActivities or
+            RequestId.ReviewPracticeActivities or
+            RequestId.SuggestPracticeActivities or
+            RequestId.ReviewConclActivities or
+            RequestId.SuggestConclActivities or
+            RequestId.ReviewWholeLesson;
+    }
+
+    /// <summary>
     /// Builds the full prompt by combining role, context, and specific instruction.
     /// For suggest operations, adds instructions to return only the value without explanations.
     /// For review operations, adds instructions to limit response to 2-3 paragraphs.
@@ -224,7 +511,11 @@ Learning outcomes are specific statements of what students will be able to do wh
                             "making assumptions or guesses about their intent or create output that goes beyond the scope and context " +
                             "defined.";
 
-        string basePrompt = $"{gAiRole}\n\n{gContext}{contextNote}\n\n## Your Task\n\n{template.Instruction}\n\nBased on the lesson plan information provided by the user, provide your response.";
+        // Conditionally include VARK and Six Trumps based on request type
+        bool includePrinciples = RequiresPrinciples(template.RequestId);
+        string context = GetBaseContext(includePrinciples);
+
+        string basePrompt = $"{gAiRole}\n\n{context}{contextNote}\n\n## Your Task\n\n{template.Instruction}\n\nBased on the lesson plan information provided by the user, provide your response.";
 
         // For suggest operations, add instruction to return only the value without explanations
         if (template.Type == RequestType.Suggest)
