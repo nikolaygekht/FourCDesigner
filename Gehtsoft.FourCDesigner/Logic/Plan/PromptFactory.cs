@@ -110,9 +110,9 @@ When it comes to effective learning:
     private static readonly PromptTemplate[] gPromptTemplates =
     [
         // Overview Section
-        new PromptTemplate(RequestId.ReviewContext, RequestType.Review, "Review the lesson context for completeness and clarity. Does it provide sufficient background information about the prequisites, intent, scope, limitations, and conditions of the lesson? Will it help you understand the lesson designer's intent to avoid guesswork? Provide critical feedback."),
+        new PromptTemplate(RequestId.ReviewContext, RequestType.Review, "Review the lesson context for completeness and clarity. Does it provide sufficient background information about the prerequisites, intent, scope, limitations, and conditions of the lesson? Will it help you understand the lesson designer's intent to avoid guesswork? Provide critical feedback.\n\n**IMPORTANT**: Do NOT include or suggest learning goals, target audience description, or learning outcomes in the context - these will be defined separately in dedicated fields."),
 
-        new PromptTemplate(RequestId.SuggestContext, RequestType.Suggest, "Suggest context information that would help clarify the lesson designer's purpose, intent, scope, limitations, prequisities, and conditions. What background information would be most useful?"),
+        new PromptTemplate(RequestId.SuggestContext, RequestType.Suggest, "Suggest context information that would help clarify the lesson designer's purpose, intent, scope, limitations, prerequisites, and conditions. What background information would be most useful?\n\n**IMPORTANT**: Do NOT include or suggest learning goals, target audience description, or learning outcomes in the context - these will be defined separately in dedicated fields. Focus on the situational context, prerequisites, constraints, and conditions that frame the lesson."),
 
         new PromptTemplate(RequestId.ReviewTopic, RequestType.Review, "Review the lesson topic for clarity and appropriateness for TBR methodology. Is it clear, focused, and suitable for a structured learning experience? Provide critical feedback on its strengths and weaknesses."),
 

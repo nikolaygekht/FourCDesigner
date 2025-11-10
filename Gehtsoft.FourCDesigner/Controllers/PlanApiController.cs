@@ -125,4 +125,105 @@ public class PlanApiController : ControllerBase
                 "An unexpected error occurred"));
         }
     }
+
+    /// <summary>
+    /// Refines an AI response based on user feedback.
+    /// </summary>
+    /// <param name="request">The refinement request containing feedback and original response.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>AI result containing the refined response.</returns>
+    [HttpPost("refine")]
+    [Throttle(5000, 100, false)]
+    public async Task<IActionResult> RefineResponse(
+        [FromBody] RefineRequest request,
+        CancellationToken cancellationToken)
+    {
+        // Validate request model
+        if (!ModelState.IsValid)
+        {
+            mLogger.LogWarning("Refine request validation failed");
+            return BadRequest(ModelState);
+        }
+
+        // Validate and convert operation ID
+        if (!RequestIdConverter.TryConvert(request.OriginalRequestId, out RequestId requestId))
+        {
+            mLogger.LogWarning(
+                "Invalid operation ID received for refinement: {OperationId}",
+                request.OriginalRequestId);
+
+            return BadRequest(new
+            {
+                error = "Invalid operation ID",
+                operationId = request.OriginalRequestId
+            });
+        }
+
+        mLogger.LogInformation(
+            "Refinement requested for operation: {OperationId} (RequestId: {RequestId})",
+            request.OriginalRequestId,
+            requestId);
+
+        try
+        {
+            // Get refine controller from DI
+            var refineController = HttpContext.RequestServices.GetRequiredService<IRefineController>();
+
+            // Call business logic
+            AIResult result = await refineController.RefineResponseAsync(
+                requestId,
+                request.OriginalResponse,
+                request.Feedback,
+                request.LessonPlan);
+
+            if (result.Successful)
+            {
+                mLogger.LogInformation(
+                    "Refinement completed successfully for operation: {OperationId}",
+                    request.OriginalRequestId);
+
+                return Ok(result);
+            }
+
+            mLogger.LogWarning(
+                "Refinement failed for operation: {OperationId}, Error: {ErrorCode}",
+                request.OriginalRequestId,
+                result.ErrorCode);
+
+            return StatusCode(500, result);
+        }
+        catch (ArgumentNullException ex)
+        {
+            mLogger.LogError(
+                ex,
+                "Null argument error during refinement for operation: {OperationId}",
+                request.OriginalRequestId);
+
+            return BadRequest(AIResult.Failed(
+                "INVALID_REQUEST",
+                "Invalid request data"));
+        }
+        catch (ArgumentException ex)
+        {
+            mLogger.LogError(
+                ex,
+                "Invalid argument error during refinement for operation: {OperationId}",
+                request.OriginalRequestId);
+
+            return BadRequest(AIResult.Failed(
+                "INVALID_REQUEST",
+                ex.Message));
+        }
+        catch (Exception ex)
+        {
+            mLogger.LogError(
+                ex,
+                "Unexpected error during refinement for operation: {OperationId}",
+                request.OriginalRequestId);
+
+            return StatusCode(500, AIResult.Failed(
+                "INTERNAL_ERROR",
+                "An unexpected error occurred"));
+        }
+    }
 }

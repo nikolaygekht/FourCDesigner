@@ -23,6 +23,10 @@ public static class PlanServiceExtensions
         // Register AI controller as scoped (per-request lifecycle)
         services.AddScoped<IPlanAiController, PlanAiController>();
 
+        // Register refinement services
+        services.AddSingleton<IRefinementPromptBuilder, RefinementPromptBuilder>();
+        services.AddScoped<IRefineController, RefineController>();
+
         return services;
     }
 }
