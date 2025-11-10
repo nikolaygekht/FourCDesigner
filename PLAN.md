@@ -68,37 +68,81 @@ private static string GetFieldScopeInstruction(string fieldName, string fieldPur
 
 ---
 
-### Task 1.2: Create Minimal Context Formatters
+### Task 1.2: Fine-tune Context Inclusion Per Field
 
 **File**: `Gehtsoft.FourCDesigner/Logic/Plan/LessonPlanFormatter.cs`
 
 **Changes**:
-- Create a new enum: `ContextLevel { Minimal, Standard, Full }`
-- Modify `GetFormattedData()` to accept a `ContextLevel` parameter
-- For Concepts/Practice field-specific operations, use `Minimal` context
+- Review each of the 22 case statements for Concepts and Concrete Practice
+- For each field, determine the **minimal necessary context** based on dependencies
+- Remove irrelevant context fields that might trigger AI generalization
 
-**Minimal Context Rules**:
-- **Always include**: Context field (user's scope), Topic, Audience
-- **For "Need to Know"**: Include Learning Outcomes only
-- **For "Activities"**: Include only the field it depends on (e.g., Theses + Structure, but NOT GoodToKnow or Materials)
-- **For "Materials"**: Include only Activities (what materials support)
+**Context Inclusion Strategy**:
 
-**Example**:
+**Always Include (Core Context)**:
+- `Context` field (user's scope definition)
+- `Topic`
+- `Audience`
+
+**Conditional Inclusion Based on Field Dependencies**:
+
+| Field | Additional Context to Include | Rationale |
+|-------|------------------------------|-----------|
+| `NeedToKnow` | Learning Outcomes | Need to align with outcomes |
+| `GoodToKnow` | Learning Outcomes, NeedToKnow | Supplement to core concepts |
+| `Theses` | Learning Outcomes, NeedToKnow, GoodToKnow | Main points from content |
+| `Structure` | Timing, NeedToKnow, GoodToKnow, Theses | How to organize delivery |
+| `Activities` | Timing, NeedToKnow, Theses, Structure | How to engage learners (exclude GoodToKnow - not essential for activities) |
+| `Concepts.Materials` | Activities only | What activities require |
+| `DesiredOutput` | Learning Outcomes, NeedToKnow | What learners produce |
+| `FocusArea` | Learning Outcomes, NeedToKnow, DesiredOutput | Where to focus practice |
+| `Practice.Activities` | Timing, DesiredOutput, FocusArea | Exercise design (exclude all concepts details) |
+| `Practice.Details` | DesiredOutput, FocusArea, Activities | Step-by-step execution |
+| `Practice.Materials` | Activities, Details | What practice requires |
+
+**Implementation Approach**:
 ```csharp
-// Current: ReviewConceptsNeedToKnow includes Context, Topic, Audience, LearningOutcomes, Timing, NeedToKnow
-// Minimal: Only Context, Topic, Audience, LearningOutcomes, NeedToKnow (remove Timing - not relevant)
-
+// Example: ReviewConceptsNeedToKnow
+// REMOVE: Timing (not relevant for content selection)
 case RequestId.ReviewConceptsNeedToKnow:
-    return new FieldFormatterBuilder(contextLevel)
-        .AddMinimal("Context", p => p.Context)
-        .AddMinimal("Topic", p => p.Topic)
-        .AddMinimal("Audience", p => p.Audience)
-        .AddMinimal("Learning Outcomes", p => p.LearningOutcomes)
+    return new FieldFormatterBuilder()
+        .Add("Context", p => p.Context)
+        .Add("Topic", p => p.Topic)
+        .Add("Audience", p => p.Audience)
+        .Add("Learning Outcomes", p => p.LearningOutcomes)
         .Add("Need to Know Concepts to Review", p => p.Concepts.NeedToKnow)
+        .Build();
+
+// Example: ReviewConceptsActivities
+// REMOVE: GoodToKnow (nice-to-have, not essential for activity design)
+case RequestId.ReviewConceptsActivities:
+    return new FieldFormatterBuilder()
+        .Add("Context", p => p.Context)
+        .Add("Topic", p => p.Topic)
+        .Add("Audience", p => p.Audience)
+        .Add("Concepts Phase Timing", p => $"{p.Concepts.Timing} minutes")
+        .Add("Need to Know Concepts", p => p.Concepts.NeedToKnow)
+        .Add("Theses", p => p.Concepts.Theses)
+        .Add("Structure", p => p.Concepts.Structure)
+        .Add("Activities to Review", p => p.Concepts.Activities)
+        .Build();
+
+// Example: SuggestPracticeActivities
+// REMOVE: All detailed concepts (just reference that concepts were taught)
+// ADD: Only summary context
+case RequestId.SuggestPracticeActivities:
+    return new FieldFormatterBuilder()
+        .Add("Context", p => p.Context)
+        .Add("Topic", p => p.Topic)
+        .Add("Audience", p => p.Audience)
+        .Add("Practice Phase Timing", p => $"{p.ConcretePractice.Timing} minutes")
+        .Add("Concepts Covered", p => "See learning outcomes") // Don't repeat all concepts
+        .Add("Desired Output", p => p.ConcretePractice.DesiredOutput)
+        .Add("Focus Area", p => p.ConcretePractice.FocusArea)
         .Build();
 ```
 
-**Estimated Effort**: 8-10 hours
+**Estimated Effort**: 10-12 hours (requires careful analysis of each of 22 fields)
 
 ---
 
@@ -162,25 +206,57 @@ Response:
 
 ---
 
-### Task 1.5: Implement Response Validation & Auto-Retry
+### Task 1.5: User-Engaged Retry with Feedback (DEFERRED)
 
-**New File**: `Gehtsoft.FourCDesigner/Logic/Plan/ResponseValidator.cs`
+**Status**: Implement AFTER Tasks 1.1, 1.2, 1.3, 1.4 are completed and tested
 
-**Purpose**: Detect when AI responses are overgeneralized and automatically retry with stricter prompt
+**Rationale**:
+- Need to first validate that prompt refinement approach works
+- User-engaged retry is valuable for BOTH Approach 1 and Approach 2
+- Wait until we know which approach we're committing to
 
-**Implementation**:
-1. Create `IResponseValidator` interface with `ValidateResponse(string response, RequestId requestId)`
-2. Implement heuristic checks:
-   - **For non-activity fields**: Flag if response contains keywords like "VARK", "activity", "engagement", "materials"
-   - **For activity fields**: Allow those keywords
-   - **For all fields**: Flag if response is longer than expected (e.g., > 500 words for "Need to Know")
+**Design** (when implemented):
 
-3. Integrate into `PlanAiController.cs`:
-   - Call validator after receiving AI response
-   - If validation fails, retry with enhanced prompt: "IMPORTANT: Your previous response was too general. Focus ONLY on [field]. Do not mention activities, materials, or teaching methods."
-   - Maximum 1 retry attempt
+**UI Changes** - `wwwroot/plan.html` and `wwwroot/js/plan.js`:
+1. Add "Retry" button next to AI response display area
+2. When clicked, show feedback dialog with options:
+   - ☑ "Too generic (includes irrelevant advice)"
+   - ☑ "Not relevant to my needs"
+   - ☑ "Doesn't follow the field scope"
+   - ☑ "Other" with text input field
+3. Submit feedback + original request to API
 
-**Estimated Effort**: 10-12 hours
+**Backend Changes**:
+
+**New File**: `Gehtsoft.FourCDesigner/Logic/Plan/RetryController.cs`
+- Accept retry request with user feedback
+- Build enhanced prompt based on feedback selection:
+  - "Too generic" → "Your previous response was too generic. Focus narrowly on [field]. Do not include advice about other aspects."
+  - "Not relevant" → "Your previous response didn't address the specific needs. Review the context and provide relevant suggestions for [field]."
+  - "Doesn't follow scope" → "Your previous response went beyond the scope of [field]. Stay strictly within this field's boundaries."
+  - "Other" → Include user's text directly in retry prompt
+
+**New Endpoint**: `POST /api/plan/retry`
+```csharp
+public class RetryRequest
+{
+    public string OriginalRequestId { get; set; }
+    public string PreviousResponse { get; set; }
+    public List<string> FeedbackOptions { get; set; }  // Selected checkboxes
+    public string CustomFeedback { get; set; }  // User's text input
+    public LessonPlan LessonPlan { get; set; }
+}
+```
+
+**Implementation Steps** (when ready):
+1. Update UI to add Retry button and feedback dialog (4-5 hours)
+2. Create RetryController and endpoint (3-4 hours)
+3. Build prompt enhancement logic based on feedback (3-4 hours)
+4. Integration and testing (4-5 hours)
+
+**Estimated Effort** (when implemented): 14-18 hours
+
+**Note**: This feature will be valuable regardless of which approach (1 or 2) we ultimately choose, as users may always need to refine AI responses.
 
 ---
 
@@ -208,15 +284,16 @@ Response:
 
 ## Approach 1 Summary
 
-| Task | Estimated Effort | Impact |
-|------|------------------|--------|
-| 1.1: Field-Level Scope Constraints | 4-6 hours | High |
-| 1.2: Minimal Context Formatters | 8-10 hours | High |
-| 1.3: Conditional Six Trumps/VARK | 3-4 hours | Medium |
-| 1.4: Few-Shot Examples | 6-8 hours | Medium-High |
-| 1.5: Response Validation & Retry | 10-12 hours | High |
-| 1.6: Testing & Iteration | 12-16 hours | Critical |
-| **Total** | **43-56 hours** | |
+| Task | Estimated Effort | Impact | Status |
+|------|------------------|--------|--------|
+| 1.1: Field-Level Scope Constraints | 4-6 hours | High | Ready to implement |
+| 1.2: Fine-tune Context Per Field | 10-12 hours | High | Ready to implement |
+| 1.3: Conditional Six Trumps/VARK | 3-4 hours | Medium | Ready to implement |
+| 1.4: Few-Shot Examples | 6-8 hours | Medium-High | Ready to implement |
+| 1.5: User-Engaged Retry | 14-18 hours | High | DEFERRED until 1.1-1.4 tested |
+| 1.6: Testing & Iteration | 12-16 hours | Critical | Ready to implement |
+| **Initial Phase (1.1-1.4, 1.6)** | **35-46 hours** | | |
+| **With Retry Feature (1.5)** | **49-64 hours** | | |
 
 ---
 
