@@ -718,6 +718,7 @@
  var currentModalInstance = null;
  var currentFieldId = null;
  var currentResultText = null;
+ var currentOperationId = null; // Track operation ID for refinement
 
  /**
   * Shows the modal in loading state
@@ -729,6 +730,8 @@
   const resultDiv = document.getElementById('ai-assist-result');
   const resultText = document.getElementById('ai-assist-result-text');
   const actionButtons = document.getElementById('ai-assist-action-buttons');
+  const refineBtn = document.getElementById('ai-refine-btn');
+  const refinementForm = document.getElementById('ai-refinement-form');
 
   // Reset loading div to show spinner and progress text
   const spinner = loadingDiv.querySelector('.spinner-border');
@@ -749,6 +752,14 @@
   loadingDiv.style.display = 'block';
   resultDiv.style.display = 'none';
   actionButtons.style.display = 'none';
+
+  // Hide refine button and form when loading starts
+  if (refineBtn) {
+   refineBtn.style.display = 'none';
+  }
+  if (refinementForm) {
+   refinementForm.style.display = 'none';
+  }
 
   if (!currentModalInstance) {
    currentModalInstance = new bootstrap.Modal(modal);
@@ -788,18 +799,22 @@
   * Shows the modal in result state with AI response
   * @param {string} text - The result text from AI
   * @param {string} fieldId - The field ID to apply the result to
+  * @param {string} operationId - The operation ID for refinement tracking
   */
- function showResultModal(text, fieldId) {
+ function showResultModal(text, fieldId, operationId) {
   const loadingDiv = document.getElementById('ai-assist-loading');
   const resultDiv = document.getElementById('ai-assist-result');
   const resultText = document.getElementById('ai-assist-result-text');
   const actionButtons = document.getElementById('ai-assist-action-buttons');
   const closeBtn = document.getElementById('ai-assist-close-btn');
+  const refineBtn = document.getElementById('ai-refine-btn');
+  const refinementForm = document.getElementById('ai-refinement-form');
 
   loadingDiv.style.display = 'none';
   resultDiv.style.display = 'block';
   resultText.innerHTML = formatTextToHtml(text);
 
+  // Show/hide action buttons based on whether we have a field
   if (fieldId) {
    actionButtons.style.display = 'inline-block';
    closeBtn.style.display = 'inline-block';
@@ -808,8 +823,19 @@
    closeBtn.style.display = 'inline-block';
   }
 
+  // Show refine button (always available for AI responses)
+  if (refineBtn) {
+   refineBtn.style.display = 'inline-block';
+  }
+
+  // Hide refinement form if it was showing
+  if (refinementForm) {
+   refinementForm.style.display = 'none';
+  }
+
   currentFieldId = fieldId;
   currentResultText = text;
+  currentOperationId = operationId;
  }
 
  /**
@@ -826,8 +852,19 @@
    resultText.innerHTML = '';
   }
 
+  // Hide refine button and form
+  const refineBtn = document.getElementById('ai-refine-btn');
+  if (refineBtn) {
+   refineBtn.style.display = 'none';
+  }
+  const refinementForm = document.getElementById('ai-refinement-form');
+  if (refinementForm) {
+   refinementForm.style.display = 'none';
+  }
+
   currentFieldId = null;
   currentResultText = null;
+  currentOperationId = null;
  }
 
  // ============================================
@@ -912,7 +949,7 @@
 
   operationFunction()
    .then(function(resultText) {
-    showResultModal(resultText, fieldId);
+    showResultModal(resultText, fieldId, operationId);
    })
    .catch(function(error) {
     console.error('Operation failed:', error);
@@ -952,6 +989,194 @@
     });
    }
   });
+ }
+
+ // ============================================
+ // AI REFINEMENT FUNCTIONALITY
+ // ============================================
+
+ /**
+  * Clears the refinement form
+  */
+ function clearRefinementForm() {
+  document.getElementById('feedback-vague').checked = false;
+  document.getElementById('feedback-irrelevant').checked = false;
+  document.getElementById('feedback-scope').checked = false;
+  document.getElementById('feedback-text').value = '';
+ }
+
+ /**
+  * Calls the refine API with feedback
+  * @param {Object} feedback - User feedback object
+  * @returns {Promise<string>} - Refined result text from AI
+  */
+ function callRefineApi(feedback) {
+  return new Promise(function(resolve, reject) {
+   // Get session ID from localStorage
+   const sessionId = localStorage.getItem('sessionId') || '';
+
+   // Collect current lesson plan data
+   const lessonPlan = collectLessonData();
+
+   // Prepare request payload
+   const requestData = {
+    originalRequestId: currentOperationId,
+    originalResponse: currentResultText,
+    feedback: feedback,
+    lessonPlan: lessonPlan
+   };
+
+   // Make API call
+   fetch('$(external-prefix)/api/plan/refine', {
+    method: 'POST',
+    headers: {
+     'Content-Type': 'application/json',
+     'X-fourc-session': sessionId
+    },
+    body: JSON.stringify(requestData)
+   })
+   .then(function(response) {
+    if (!response.ok) {
+     // Provide user-friendly error messages based on status code
+     var errorMessage;
+     switch (response.status) {
+      case 401:
+       errorMessage = 'Authentication required. Please log in.';
+       break;
+      case 403:
+       errorMessage = 'Access denied. You do not have permission to perform this action.';
+       break;
+      case 429:
+       errorMessage = 'Too many requests. Please wait a moment and try again.';
+       break;
+      case 500:
+       errorMessage = 'Server error. Please try again later.';
+       break;
+      case 503:
+       errorMessage = 'Service temporarily unavailable. Please try again later.';
+       break;
+      default:
+       errorMessage = 'Refinement request failed. Please try again.';
+     }
+
+     // Try to get more specific error from response
+     return response.json().then(function(data) {
+      throw new Error(data.error || errorMessage);
+     }).catch(function(jsonError) {
+      // If JSON parsing fails, use the default message
+      throw new Error(errorMessage);
+     });
+    }
+    return response.json();
+   })
+   .then(function(result) {
+    if (result.successful) {
+     resolve(result.output);
+    } else {
+     reject(new Error(result.errorCode + ': ' + result.output));
+    }
+   })
+   .catch(function(error) {
+    reject(error);
+   });
+  });
+ }
+
+ /**
+  * Handles submission of refinement feedback
+  */
+ function handleRefinementSubmit() {
+  // Collect feedback
+  const feedback = {
+   tooVague: document.getElementById('feedback-vague').checked,
+   irrelevant: document.getElementById('feedback-irrelevant').checked,
+   outOfScope: document.getElementById('feedback-scope').checked,
+   customerFeedback: document.getElementById('feedback-text').value.trim()
+  };
+
+  // Validate that at least some feedback was provided
+  if (!feedback.tooVague && !feedback.irrelevant && !feedback.outOfScope && !feedback.customerFeedback) {
+   alert('Please select at least one feedback option or provide custom feedback.');
+   return;
+  }
+
+  // Hide refinement form and show loading
+  const refinementForm = document.getElementById('ai-refinement-form');
+  refinementForm.style.display = 'none';
+
+  const resultDiv = document.getElementById('ai-assist-result');
+  resultDiv.style.display = 'none';
+
+  const loadingDiv = document.getElementById('ai-assist-loading');
+  loadingDiv.style.display = 'block';
+
+  const spinner = loadingDiv.querySelector('.spinner-border');
+  const textSpan = loadingDiv.querySelector('span:not(.visually-hidden)');
+  if (spinner) {
+   spinner.style.display = '';
+  }
+  if (textSpan) {
+   textSpan.textContent = 'Refining response...';
+   textSpan.style.color = '';
+  }
+
+  // Call refine API
+  callRefineApi(feedback)
+   .then(function(refinedText) {
+    // Clear the form
+    clearRefinementForm();
+    // Show refined result (can be refined again)
+    showResultModal(refinedText, currentFieldId, currentOperationId);
+   })
+   .catch(function(error) {
+    console.error('Refinement failed:', error);
+    showErrorInLoadingDiv(error.message);
+   });
+ }
+
+ /**
+  * Initialize refinement event handlers
+  */
+ function initializeRefinementHandlers() {
+  const refineBtn = document.getElementById('ai-refine-btn');
+  const submitBtn = document.getElementById('submit-refinement');
+  const cancelBtn = document.getElementById('cancel-refinement');
+
+  if (refineBtn) {
+   refineBtn.addEventListener('click', function() {
+    const refinementForm = document.getElementById('ai-refinement-form');
+    const refineBtn = document.getElementById('ai-refine-btn');
+
+    if (refinementForm) {
+     refinementForm.style.display = 'block';
+    }
+    if (refineBtn) {
+     refineBtn.style.display = 'none';
+    }
+   });
+  }
+
+  if (cancelBtn) {
+   cancelBtn.addEventListener('click', function() {
+    const refinementForm = document.getElementById('ai-refinement-form');
+    const refineBtn = document.getElementById('ai-refine-btn');
+
+    if (refinementForm) {
+     refinementForm.style.display = 'none';
+    }
+    if (refineBtn) {
+     refineBtn.style.display = 'inline-block';
+    }
+
+    clearRefinementForm();
+   });
+  }
+
+  if (submitBtn) {
+   submitBtn.addEventListener('click', function() {
+    handleRefinementSubmit();
+   });
+  }
  }
 
  // ============================================
@@ -1083,6 +1308,7 @@
   initializeAccordion();
   initializeButtons();
   initializeAssistButtons();
+  initializeRefinementHandlers();
  });
 
  window.addEventListener('beforeunload', function() {
